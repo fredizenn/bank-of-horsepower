@@ -98,3 +98,35 @@ Built by `boh.data.build_team_seasons()`, saved to `data/processed/team_seasons.
 
 Result: 164 rows × 11 columns. Remaining NaNs are deliberate: `cost_cap_limit_usd_m` (104, pre-2021) and `is_constructors_champion` (10, season 2026).
 
+# BOH-3: Features and the revenue baseline
+
+Code: `boh.features.build_features`, `boh.evaluation`. Notebook: `notebooks/03_features_baseline.ipynb`.
+
+**Feature table.** One row per team per *target season* s, 2011–2026: 164 − 10 first seasons = 154 rows. The lags are joined on `season − 1` rather than by shifting rows, so a gap in a team's history drops the row instead of producing a wrong lag.
+
+| Feature | From | Known before season s starts because |
+|---|---|---|
+| `revenue_lag1`, `sponsorship_lag1`, `prize_money_lag1`, `budget_lag1` | s−1 | Team accounts for s−1 are assumed known by March of s (stated simplification) |
+| `champion_lag1` | s−1 | Decided at the end of s−1 |
+| `f1_revenue_lag1` | s−1 | F1 full-year total is reported in February of s |
+| `budget_to_revenue_lag1`, `revenue_share_lag1` | s−1 | Ratios of s−1 values |
+| `in_cost_cap_era` | s | Regulation, fixed years in advance |
+
+The same table is kept in code (`FEATURE_TIMING`) and checked by tests. `test_season_s_finances_do_not_leak_into_season_s_features` multiplies every season-2018 finance value by 10 and checks that the 2018 features don't change.
+
+**Decisions**
+- **2020 stays in training and testing.** F1-wide revenue fell in 2020, but team revenue in this dataset didn't (mean growth +4.6%, inside the normal range), so 2020 isn't an outlier in the target. The 2020 dip only reaches `f1_revenue_lag1` for 2021, which is what was actually known at the time.
+- **`cost_cap_limit_usd_m` is dropped as a feature.** It's identical for every team in a season, so it can't explain differences between teams. It's NaN before 2021, and its 2026 value is suspect. Because the column never reaches a model, the per-model-type NaN question goes away. `in_cost_cap_era` (binary, never missing) is kept.
+- **No lag-2 features.** They would cost every team's second season as well (another 10 rows of 154) for little expected gain.
+- **Evaluation.** Rolling one-season-ahead with an expanding window. Test seasons are 2015–2025, so the first fit has 4 target seasons (36 rows). **2026 is not scored**: its "actuals" are projections. It is predicted and reported separately.
+
+**Naive baseline** (*revenue(s) = revenue(s−1)*), 108 scored team-seasons:
+
+| | MAE ($M) | RMSE ($M) |
+|---|---|---|
+| Overall 2015–2025 | 21.2 | 28.8 |
+| Best season (2016) | 13.5 | 20.8 |
+| Worst season (2024) | 33.4 | 43.0 |
+
+The baseline is worst from 2021 onwards, when the whole grid's revenue grew about 10% a year and "same as last year" always predicts zero growth.
+

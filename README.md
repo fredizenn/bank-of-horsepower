@@ -6,7 +6,7 @@ Can a Formula One team's finances tell us what it will earn next season, or whet
 
 It started as a five-person MSc group project at SRH University Heidelberg. I'm rebuilding it on my own from the raw data, so that every decision in it is mine and can be defended.
 
-> **Status:** in progress. Data audit (BOH-1) and clean data pipeline (BOH-2) complete; features and baselines (BOH-3) next. See [Project plan](#project-plan).
+> **Status:** in progress. Data audit (BOH-1), clean data pipeline (BOH-2), and features and baseline (BOH-3) complete; revenue models (BOH-4) next. See [Project plan](#project-plan).
 
 ---
 
@@ -146,7 +146,7 @@ Build one validated table that every model starts from.
 
 **Done when:** `pytest` passes, `notebooks/02_build_table.ipynb` runs cleanly, and decisions are recorded in `NOTES.md`.
 
-### BOH-3 — Features and revenue baselines
+### ✅ BOH-3 — Features and revenue baselines
 
 - Build lagged features per team: last season's revenue, budget, sponsorship and champion flag; last season's F1 revenue.
 - Decide whether 2020 (COVID season) stays in training, and how the pre-2021 cost cap NaN is handled per model type.
@@ -154,6 +154,8 @@ Build one validated table that every model starts from.
 - Implement the naive revenue baseline and evaluate it on the rolling scheme.
 
 **Done when:** the baseline's MAE/RMSE per test season is recorded, and every feature has a documented "known before the season?" check.
+
+**Result:** `notebooks/03_features_baseline.ipynb`. 154 feature rows (each team's first season has no history). 2020 stays in (team revenue grew a normal +4.6% that year). The cost cap is dropped as a feature (identical for every team in a season). **Naive baseline: MAE $21.2M, RMSE $28.8M** over 2015–2025; 2026 is predicted but not scored, because its actuals are projections.
 
 ### BOH-4 — Revenue models
 
@@ -188,12 +190,18 @@ bank-of-horsepower/
 ├── notebooks/
 │   ├── 01_data_audit.ipynb   # BOH-1
 │   ├── 02_build_table.ipynb  # BOH-2
+│   ├── 03_features_baseline.ipynb  # BOH-3
 │   └── NOTES.md              # audit findings and decision log
 ├── src/boh/
 │   ├── __init__.py
-│   └── data.py               # loading, label fixes, cleaning, merging
+│   ├── data.py               # loading, label fixes, cleaning, merging
+│   ├── features.py           # lagged features + timing table
+│   ├── evaluation.py         # rolling evaluation, baselines, metrics
+│   └── plots.py              # shared figure style
+├── reports/figures/          # figures used in the write-up
 ├── tests/
-│   └── test_data.py          # data decisions as tests
+│   ├── test_data.py          # data decisions as tests
+│   └── test_features.py      # leakage and evaluation guards
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -251,7 +259,9 @@ Every significant choice and its reasoning lives in [`NOTES.md`](notebooks/NOTES
 | --- | --- | --- |
 | Champion labels | Rebuilt from historical record | Source mislabels Red Bull's six titles as losses |
 | 2026 label | NaN | Season undecided; 0 would mean "lost" |
-| Pre-2021 cost cap | NaN in stored data | No cap existed; 0 would claim a value. Model-specific handling decided in BOH-3 |
+| Pre-2021 cost cap | NaN in stored data; dropped as a feature | No cap existed; 0 would claim a value. Identical for all teams in a season, so it can't explain differences between them |
+| 2020 season | Kept in training and testing | Team revenue grew a normal +4.6%; only F1-wide revenue dipped |
+| 2026 | Predicted, not scored | Its finances are projections, not outcomes |
 | 2020 F1 revenue | Component sum (1,179) instead of reported total (766) | Total disagrees with its components by 413 while every other season matches; 1,179 matches F1's reported ~$1.15bn |
 | Revenue components and viewer columns | Dropped | Fixed split / placeholders; no extra information |
 | Race-level tables | Excluded | No path from drivers to teams |
