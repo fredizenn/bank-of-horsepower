@@ -6,7 +6,7 @@ Can a Formula One team's finances tell us what it will earn next season, or whet
 
 It started as a five-person MSc group project at SRH University Heidelberg. I'm rebuilding it on my own from the raw data, so that every decision in it is mine and can be defended.
 
-> **Status:** in progress. Data audit (BOH-1), clean data pipeline (BOH-2), and features and baseline (BOH-3) complete; revenue models (BOH-4) next. See [Project plan](#project-plan).
+> **Status:** in progress. BOH-1 to BOH-4 complete: data audit, clean pipeline, features and baseline, revenue models. Championship prediction (BOH-5) next. See [Project plan](#project-plan).
 
 ---
 
@@ -157,13 +157,25 @@ Build one validated table that every model starts from.
 
 **Result:** `notebooks/03_features_baseline.ipynb`. 154 feature rows (each team's first season has no history). 2020 stays in (team revenue grew a normal +4.6% that year). The cost cap is dropped as a feature (identical for every team in a season). **Naive baseline: MAE $21.2M, RMSE $28.8M** over 2015–2025; 2026 is predicted but not scored, because its actuals are projections.
 
-### BOH-4 — Revenue models
+### ✅ BOH-4 — Revenue models
 
 - Compare scaled linear models (Ridge, Lasso) and a tree model against the baseline.
 - Standardise features inside a pipeline so regularisation treats every feature equally.
 - Error analysis: which teams and seasons are forecast worst, and why.
 
 **Done when:** a results table compares each model with the baseline, and the README states whether any model beats it.
+
+**Result:** `notebooks/04_revenue_models.ipynb`. Models predict revenue *growth*, so zero growth is the naive baseline.
+
+| Model | MAE ($M) | vs naive | Seasons won (of 11) |
+| --- | --- | --- | --- |
+| Naive (same as last year) | 21.2 | — | — |
+| Mean growth | 21.3 | +0.3% | 4 |
+| **Ridge** | **18.8** | **−11.5%** | **8** |
+| Lasso | 19.7 | −7.0% | 7 |
+| Random forest | 19.5 | −8.3% | 7 |
+
+**Does any model beat the baseline? Yes, modestly.** Ridge cuts MAE by about 11% and wins 8 of 11 seasons. A season-bootstrap 90% interval for the gain ([−5.1, +0.5] $M) just crosses zero, so the improvement is likely but not proven. Its largest misses are turning points (McLaren's and Aston Martin's rises, Red Bull's 2015 drop) that no lagged feature can anticipate.
 
 ### BOH-5 — Championship prediction
 
@@ -191,17 +203,20 @@ bank-of-horsepower/
 │   ├── 01_data_audit.ipynb   # BOH-1
 │   ├── 02_build_table.ipynb  # BOH-2
 │   ├── 03_features_baseline.ipynb  # BOH-3
+│   ├── 04_revenue_models.ipynb     # BOH-4
 │   └── NOTES.md              # audit findings and decision log
 ├── src/boh/
 │   ├── __init__.py
 │   ├── data.py               # loading, label fixes, cleaning, merging
 │   ├── features.py           # lagged features + timing table
 │   ├── evaluation.py         # rolling evaluation, baselines, metrics
+│   ├── models.py             # revenue growth models (Ridge, Lasso, forest)
 │   └── plots.py              # shared figure style
 ├── reports/figures/          # figures used in the write-up
 ├── tests/
 │   ├── test_data.py          # data decisions as tests
-│   └── test_features.py      # leakage and evaluation guards
+│   ├── test_features.py      # leakage and evaluation guards
+│   └── test_models.py        # model wrappers and tuning splits
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -262,6 +277,8 @@ Every significant choice and its reasoning lives in [`NOTES.md`](notebooks/NOTES
 | Pre-2021 cost cap | NaN in stored data; dropped as a feature | No cap existed; 0 would claim a value. Identical for all teams in a season, so it can't explain differences between them |
 | 2020 season | Kept in training and testing | Team revenue grew a normal +4.6%; only F1-wide revenue dipped |
 | 2026 | Predicted, not scored | Its finances are projections, not outcomes |
+| Revenue target for models | Log growth, converted back to $M | Zero growth = naive baseline; trees can't extrapolate levels |
+| Hyperparameter tuning | Inner splits on the last 3 training seasons | The test season never influences model choice |
 | 2020 F1 revenue | Component sum (1,179) instead of reported total (766) | Total disagrees with its components by 413 while every other season matches; 1,179 matches F1's reported ~$1.15bn |
 | Revenue components and viewer columns | Dropped | Fixed split / placeholders; no extra information |
 | Race-level tables | Excluded | No path from drivers to teams |

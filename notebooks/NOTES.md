@@ -130,3 +130,32 @@ The same table is kept in code (`FEATURE_TIMING`) and checked by tests. `test_se
 
 The baseline is worst from 2021 onwards, when the whole grid's revenue grew about 10% a year and "same as last year" always predicts zero growth.
 
+# BOH-4: Revenue models
+
+Code: `boh.models`, `boh.evaluation.compare_models` / `summarise_models`. Notebook: `notebooks/04_revenue_models.ipynb`.
+
+**Decisions**
+- **Models predict growth, `log(revenue_s / revenue_{s−1})`, not revenue levels.** Zero growth *is* the naive baseline, so a model has to earn every move away from it. Test-season revenue is often above anything seen in training, and trees can't extrapolate levels. Growth is also comparable across a $60M and a $500M team. (A quick check of level models during development: Ridge on levels scored MAE ≈ 22, worse than naive.)
+- **Features:** sponsorship and prize money as the two parts of revenue, never also the total; budget; champion flag; F1 revenue; budget/revenue; revenue share of F1; cost-cap-era flag. All are standardised inside a `Pipeline`.
+- **Tuning:** `RidgeCV`/`LassoCV` choose alpha on inner splits that validate on each of the last three *training* seasons and fit only on seasons before it. The random forest uses fixed, conservative settings (300 trees, `min_samples_leaf=5`) instead of a tuned search, which wouldn't be reliable with 36–144 rows.
+- **A second baseline, mean growth**, checks whether a model's gain is just "the grid grows". It isn't: mean growth alone scores the same as naive.
+- **Uncertainty:** a 90% bootstrap interval on the per-season MAE difference against naive, resampling whole seasons (team errors within a season are correlated).
+
+**Results** (test seasons 2015–2025, 108 team-seasons)
+
+| Model | MAE ($M) | RMSE ($M) | vs naive | Seasons won (of 11) | 90% CI, MAE diff |
+|---|---|---|---|---|---|
+| Naive | 21.2 | 28.8 | — | — | — |
+| Mean growth | 21.3 | 28.9 | +0.3% | 4 | [−4.4, +4.9] |
+| **Ridge** | **18.8** | **25.3** | **−11.5%** | **8** | [−5.1, +0.5] |
+| Lasso | 19.7 | 26.5 | −7.0% | 7 | [−4.8, +2.5] |
+| Random forest | 19.5 | 26.8 | −8.3% | 7 | [−4.5, +1.1] |
+
+**Verdict:** Ridge beats the naive baseline in overall MAE and in 8 of 11 seasons, but the interval just crosses zero. The gain (≈ $2–3M per team-season) is likely but not conclusive with 11 test seasons.
+
+**Error analysis**
+- The largest misses are turning points (Red Bull 2015 down and 2022 up; McLaren and Aston Martin 2023–24 up). Lagged features can't anticipate a competitive reset.
+- 2015: Ridge is worse than naive. It trained only on the high-growth seasons 2011–14, and then the grid flattened.
+- Ridge under-forecasts risers (McLaren, Aston Martin: mean bias ≈ −$10M), and it is slightly worse than naive for flat teams (Ferrari, Williams).
+- Inner CV chose heavy shrinkage (alpha ≈ 178): every coefficient moves growth by about ±1% per SD. Size features are all negative (mean reversion); last season's champion and the cost-cap era are positive.
+
