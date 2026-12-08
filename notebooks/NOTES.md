@@ -159,3 +159,29 @@ Code: `boh.models`, `boh.evaluation.compare_models` / `summarise_models`. Notebo
 - Ridge under-forecasts risers (McLaren, Aston Martin: mean bias ≈ −$10M), and it is slightly worse than naive for flat teams (Ferrari, Williams).
 - Inner CV chose heavy shrinkage (alpha ≈ 178): every coefficient moves growth by about ±1% per SD. Size features are all negative (mean reversion); last season's champion and the cost-cap era are positive.
 
+# BOH-5: Championship prediction
+
+Code: `boh.championship`. Notebook: `notebooks/05_championship.ipynb`.
+
+**Decisions**
+- **Framed as ranking:** each team gets a score, and the top-scored team is the season's single pick.
+- **Features (season s−1 only):** each team's share of the grid's total budget, revenue, prize money and sponsorship; `growth_lag1` (revenue growth s−2 → s−1, i.e. momentum); and, in one variant, `champion_lag1`. Shares rather than dollar amounts, because a title depends on money relative to rivals and absolute amounts drift up over time. `growth_lag1` is 0 for teams with no s−2 season (all of 2011, Haas 2017).
+- **Evaluation:** rolling, test seasons 2014–2025 (12 titles); the first fit has 2011–2013. Training uses labelled seasons only, and 2026 (NaN) is never trained or scored on.
+- **Logistic `C` fixed at 1 in advance.** The first training window has 3 positive examples, too few for inner CV. Other values are shown only as a robustness check, and the best of them in hindsight (8/12) still trails the baseline.
+- **Metrics:** seasons correct (primary), champion in top 3, mean rank of the eventual champion, ROC-AUC and PR-AUC pooled over team-seasons.
+
+**Results** (12 test seasons)
+
+| Model | Seasons correct | Champion in top 3 | Mean champion rank | ROC-AUC |
+|---|---|---|---|---|
+| Reigning champion (baseline) | **9** | 11 | 1.58 | 0.93 |
+| Biggest budget | 6 | 11 | 2.00 | 0.89 |
+| Logistic: finances only | 6 | **12** | 1.75 | **0.94** |
+| Logistic: finances + reigning champion | **9** | 11 | 1.58 | 0.92 |
+
+**Verdict:** financial data does **not** pick the champion better than "the reigning champion wins again". Adding finances to the reigning-champion flag reproduces the baseline's picks exactly. Finances alone always rank the eventual champion in the top three: money identifies the contenders, not the winner.
+
+**Misses:** the three title changes (2014, 2022, 2024) are missed by every model. Two of them coincide with major regulation changes (2014 engines, 2022 aerodynamics), which nothing in the dataset describes. The finance-only model's wrong pick is most often Ferrari, a consistently big earner and spender that never won a title in this period.
+
+**2026 (prediction, not a test):** both logistic models pick McLaren, the reigning champion with strong revenue momentum. 2026 brings new technical rules, exactly the kind of season these models have always got wrong.
+

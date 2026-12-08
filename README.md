@@ -6,7 +6,7 @@ Can a Formula One team's finances tell us what it will earn next season, or whet
 
 It started as a five-person MSc group project at SRH University Heidelberg. I'm rebuilding it on my own from the raw data, so that every decision in it is mine and can be defended.
 
-> **Status:** in progress. BOH-1 to BOH-4 complete: data audit, clean pipeline, features and baseline, revenue models. Championship prediction (BOH-5) next. See [Project plan](#project-plan).
+> **Status:** in progress. BOH-1 to BOH-5 complete: data audit, clean pipeline, features and baseline, revenue models, championship prediction. Final write-up (BOH-6) next. See [Project plan](#project-plan).
 
 ---
 
@@ -177,13 +177,24 @@ Build one validated table that every model starts from.
 
 **Does any model beat the baseline? Yes, modestly.** Ridge cuts MAE by about 11% and wins 8 of 11 seasons. A season-bootstrap 90% interval for the gain ([−5.1, +0.5] $M) just crosses zero, so the improvement is likely but not proven. Its largest misses are turning points (McLaren's and Aston Martin's rises, Red Bull's 2015 drop) that no lagged feature can anticipate.
 
-### BOH-5 — Championship prediction
+### ✅ BOH-5 — Championship prediction
 
 - Frame it as ranking: one pick per season.
 - Train only on labelled seasons; rank teams for 2026 as a prediction, not a test.
 - Compare against the reigning-champion baseline; examine every season the model gets wrong.
 
 **Done when:** seasons correct are reported for the model and the baseline, alongside an analysis of the misses.
+
+**Result:** `notebooks/05_championship.ipynb`. Test seasons 2014–2025 (12 titles).
+
+| Model | Seasons correct | Champion in top 3 |
+| --- | --- | --- |
+| **Reigning champion (baseline)** | **9 / 12** | 11 |
+| Biggest budget | 6 / 12 | 11 |
+| Logistic: finances only | 6 / 12 | **12** |
+| Logistic: finances + reigning champion | 9 / 12 (same picks as baseline) | 11 |
+
+**Does financial data beat the baseline? No.** Every model misses the three title changes (2014, 2022, 2024), two of which came with major regulation changes that the data doesn't describe. Money still carries a signal: the finance-only model ranks the eventual champion in its top three every season. It identifies contenders, not winners.
 
 ### BOH-6 — Write-up
 
@@ -204,6 +215,7 @@ bank-of-horsepower/
 │   ├── 02_build_table.ipynb  # BOH-2
 │   ├── 03_features_baseline.ipynb  # BOH-3
 │   ├── 04_revenue_models.ipynb     # BOH-4
+│   ├── 05_championship.ipynb       # BOH-5
 │   └── NOTES.md              # audit findings and decision log
 ├── src/boh/
 │   ├── __init__.py
@@ -211,12 +223,14 @@ bank-of-horsepower/
 │   ├── features.py           # lagged features + timing table
 │   ├── evaluation.py         # rolling evaluation, baselines, metrics
 │   ├── models.py             # revenue growth models (Ridge, Lasso, forest)
+│   ├── championship.py       # title ranking: features, scorers, evaluation
 │   └── plots.py              # shared figure style
 ├── reports/figures/          # figures used in the write-up
 ├── tests/
 │   ├── test_data.py          # data decisions as tests
 │   ├── test_features.py      # leakage and evaluation guards
-│   └── test_models.py        # model wrappers and tuning splits
+│   ├── test_models.py        # model wrappers and tuning splits
+│   └── test_championship.py  # ranking, leakage and label guards
 ├── pyproject.toml
 ├── requirements.txt
 └── README.md
@@ -279,6 +293,8 @@ Every significant choice and its reasoning lives in [`NOTES.md`](notebooks/NOTES
 | 2026 | Predicted, not scored | Its finances are projections, not outcomes |
 | Revenue target for models | Log growth, converted back to $M | Zero growth = naive baseline; trees can't extrapolate levels |
 | Hyperparameter tuning | Inner splits on the last 3 training seasons | The test season never influences model choice |
+| Championship features | Within-season shares of money + momentum | Titles depend on money relative to rivals; absolute amounts drift upwards |
+| Logistic `C` for titles | Fixed at 1, not tuned | Three champions in the first training window; tuning on test seasons would be cheating |
 | 2020 F1 revenue | Component sum (1,179) instead of reported total (766) | Total disagrees with its components by 413 while every other season matches; 1,179 matches F1's reported ~$1.15bn |
 | Revenue components and viewer columns | Dropped | Fixed split / placeholders; no extra information |
 | Race-level tables | Excluded | No path from drivers to teams |
