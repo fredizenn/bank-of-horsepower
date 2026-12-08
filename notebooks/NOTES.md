@@ -81,3 +81,20 @@ Rule: a feature leaks if its value would not be known at the moment the predicti
 - Open question: does `prize_money_usd_m` in season t reflect the t or t−1 finishing position? (In reality F1 pays based on the previous season's finish.) The data alone does not settle it, so treat it as season-t information to be safe.
 
 **`f1_business` timing:** `total_revenue_usd_m` is reported quarterly, and the full-season total is reported in February of the following year. This is what sets the prediction time for Target A. For Target B (predicting before season t starts), the season t−1 total is already known, so lag `f1_business` by one season.
+
+**2020 F1 revenue:** replaced the reported total (766) with the sum of its components (1,179). The total disagrees with its components by 413, while every other season matches within rounding, and 1,179 agrees with F1’s reported 2020 revenue of about $1.15bn (Liberty Media 2020 annual report). The 2020 drop itself is real (COVID); whether 2020 belongs in training is decided in BOH-3.
+
+# BOH-2: Clean team-season table
+
+Built by `boh.data.build_team_seasons()`, saved to `data/processed/team_seasons.csv`, shown step by step in `notebooks/02_build_table.ipynb`.
+
+| Decision | Implementation | Guarded by |
+|---|---|---|
+| Champion labels rebuilt from the historical record; 2026 = NaN | `apply_champion_labels` (raises on an unknown team name) | `test_one_champion_per_known_season`, `test_unfinished_season_is_unknown`, `test_unknown_team_in_champions_raises` |
+| Cost cap NaN before 2021 | Kept as in the source (already NaN) | `test_cost_cap_missing_before_2021`, `test_cost_cap_present_from_2021` |
+| `f1_business` trimmed to `season` + `f1_total_revenue_usd_m`; 2020 = component sum (1,179) | `clean_f1_business` | `test_2020_revenue_uses_component_sum`, `test_other_seasons_revenue_unchanged` |
+| F1 revenue renamed to `f1_total_revenue_usd_m` | `clean_f1_business` | Avoids a clash with the team-level `total_revenue_usd_m` in the merge |
+| Merge on `season`, `validate="many_to_one"`; 164 rows; unique team-seasons | `build_team_seasons` + `validate_team_seasons` | `test_team_seasons_row_count`, `test_team_seasons_unique`, `test_duplicate_business_season_is_rejected` |
+
+Result: 164 rows × 11 columns. Remaining NaNs are deliberate: `cost_cap_limit_usd_m` (104, pre-2021) and `is_constructors_champion` (10, season 2026).
+
